@@ -73,7 +73,11 @@
 
   <script type="module">
     import { currentUser } from './lib/require-auth.js';
-    import { createRecording, getAICallingDetail } from './lib/firebase-firestore.js';
+    import {
+      createRecording,
+      getAICallingDetail,
+      waitForRecordingCompletion,
+    } from './lib/firebase-firestore.js';
     import { uploadRecording } from './lib/firebase-storage.js';
 
     const params = new URLSearchParams(location.search);
@@ -336,14 +340,20 @@
           hidden: false,
           id: recordingData.id,
           kind: 'MERGED',
-          language: 'zh',
+          language: 'en',
           name: recordingData.name,
           sizeBytes: capturedAudio.size,
-          state: 'success',
+          state: 'pending',
           storageUri: `gs://${uploadResult.bucket}/${uploadResult.fullPath}`,
           updatedAt,
           uploadProgress: 100,
           uploadState: 'UPLOADED',
+        });
+
+        ui.callStatus.textContent = 'Processing recording…';
+        setProgress(100, 'Transcribing and creating document…');
+        await waitForRecordingCompletion(user.uid, recordingData.id, (state) => {
+          if (state === 'pending') ui.uploadLabel.textContent = 'Waiting for backend processing…';
         });
 
         recordSaved = true;
@@ -360,7 +370,7 @@
             : (error.code === 'storage/unauthorized' || error.code === 'permission-denied')
               ? 'Firebase permissions blocked this upload. Check your Storage and Firestore Rules.'
               : error.message || 'The recording could not be processed. Please try again.',
-          Boolean(capturedAudio),
+          error.code !== 'processing-failed' && Boolean(capturedAudio),
         );
       }
     }

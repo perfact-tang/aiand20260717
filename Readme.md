@@ -10,4 +10,4 @@ What if, instead of spending hours trying to get the dev team and non-technical 
 
 Just like the wait-line in a public hospital, non-technical people’s repetitive and mundane tasks should not have to take months because it’s NOT a priority. 
 
-As a way to solve this, we created “EasyAICall” and I’ll let the demo tell you the rest of this story.
+As a way to solve this, we created “EasyAICall”, an AI speech-to-text workflow creator that allows you to simply say what the problem/task is, and convert that into a functional workflow in minutes. 

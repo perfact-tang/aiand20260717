@@ -1,5 +1,7 @@
 # EasyAICall
 
+![](2026-07-17-19-25-15.png)
+
 SAYING “HERE’S A COPILOT SUBSCRIPTION. USE AI” and throwing your employees in the dark is NOT GOOD ENOUGH. 
 
 In Japanese corporations with traditional, hierarchical structures, forcing AI implementation on workers that don’t know anything about it is irresponsible and causes unnecessary stress. 

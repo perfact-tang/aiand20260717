@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" class="dark auth-loading">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EasyAICall — Contacts</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = { theme: { extend: { colors: { ink: '#0b1326', panel: '#171f33', line: '#2d3851', primary: '#adc6ff', muted: '#9ca7bd' }, fontFamily: { sans: ['Inter', 'sans-serif'] } } } }
+  </script>
+  <style>.auth-loading body { visibility: hidden; }</style>
+</head>
+<body class="min-h-screen bg-ink font-sans text-white antialiased">
+  <div class="mx-auto flex min-h-screen max-w-md flex-col border-x border-white/10 bg-ink">
+    <header class="flex h-16 items-center justify-between border-b border-white/10 px-5">
+      <a href="main.html" class="text-xl font-bold tracking-tight text-primary">EasyAICall</a>
+      <button id="signOutButton" type="button" aria-label="Sign out" class="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white">
+        <span class="material-symbols-outlined">logout</span>
+      </button>
+    </header>
+
+    <main class="flex-1 px-5 py-8">
+      <h1 class="text-3xl font-semibold tracking-tight">Who do you want to call?</h1>
+      <p class="mt-2 text-sm text-muted">Choose a contact to start a call.</p>
+
+      <label class="mt-7 flex h-12 items-center gap-3 rounded-xl bg-panel px-4 ring-1 ring-white/10 focus-within:ring-primary">
+        <span class="material-symbols-outlined text-muted">search</span>
+        <input id="search" type="search" placeholder="Search contacts" class="w-full border-0 bg-transparent p-0 text-sm text-white placeholder:text-muted focus:outline-none focus:ring-0">
+      </label>
+
+      <div class="mt-8 flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Available callers</h2>
+        <span id="callerCount" class="text-xs text-muted">Loading…</span>
+      </div>
+
+      <div id="callers" class="mt-3 divide-y divide-white/10" aria-live="polite"></div>
+      <p id="listStatus" class="mt-8 text-center text-sm text-muted">Loading callers…</p>
+    </main>
+  </div>
+
+  <script>
+    const search = document.querySelector('#search');
+    window.callers = [];
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      window.callers.forEach(caller => {
+        const show = caller.dataset.search.includes(query);
+        caller.classList.toggle('hidden', !show);
+        if (show) visible += 1;
+      });
+      document.querySelector('#listStatus').classList.toggle('hidden', visible !== 0 || window.callers.length === 0);
+      if (window.callers.length > 0 && visible === 0) document.querySelector('#listStatus').textContent = 'No callers found.';
+    });
+  </script>
+  <script type="module">
+    import { currentUser } from './lib/require-auth.js';
+    import { auth, signOut } from './lib/firebase-auth.js';
+    import { subscribeToAICalling } from './lib/firebase-firestore.js';
+
+    const list = document.querySelector('#callers');
+    const count = document.querySelector('#callerCount');
+    const status = document.querySelector('#listStatus');
+    const search = document.querySelector('#search');
+
+    function initials(title) {
+      return [...title.trim()].slice(0, 2).join('').toUpperCase() || 'AI';
+    }
+
+    function renderCallers(items) {
+      list.replaceChildren();
+      count.textContent = `${items.length} ${items.length === 1 ? 'caller' : 'callers'}`;
+
+      items.forEach((item) => {
+        const link = document.createElement('a');
+        const params = new URLSearchParams({
+          name: item.title,
+          aicallingid: item.aicallingid,
+          documentId: item.documentId,
+        });
+        link.href = `finish.html?${params.toString()}`;
+        link.dataset.search = `${item.title} ${item.info}`.toLowerCase();
+        link.className = 'group flex items-center gap-4 py-4';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#263c64] font-semibold text-primary';
+        avatar.textContent = initials(item.title);
+
+        const text = document.createElement('div');
+        text.className = 'min-w-0 flex-1';
+
+        const title = document.createElement('p');
+        title.className = 'font-medium group-hover:text-primary';
+        title.textContent = item.title;
+
+        const info = document.createElement('p');
+        info.className = 'mt-1 line-clamp-2 text-xs leading-5 text-muted';
+        info.textContent = item.info || 'No description';
+
+        const callIcon = document.createElement('span');
+        callIcon.className = 'material-symbols-outlined grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary';
+        callIcon.textContent = 'call';
+
+        text.append(title, info);
+        link.append(avatar, text, callIcon);
+        list.append(link);
+      });
+
+      window.callers = [...list.querySelectorAll('[data-search]')];
+      search.dispatchEvent(new Event('input'));
+
+      if (items.length === 0) {
+        status.textContent = 'No callers are available.';
+        status.classList.remove('hidden');
+      } else {
+        status.classList.add('hidden');
+      }
+    }
+
+    function showListError(error) {
+      console.error('Unable to load aicalling collection:', error.code || error.message);
+      count.textContent = 'Unavailable';
+      status.textContent = error.code === 'permission-denied'
+        ? 'You do not have permission to view this list.'
+        : 'Unable to load callers. Please try again.';
+      status.classList.remove('hidden');
+    }
+
+    const user = await currentUser;
+    const unsubscribe = subscribeToAICalling(user.uid, renderCallers, showListError);
+    window.addEventListener('pagehide', unsubscribe, { once: true });
+
+    document.querySelector('#signOutButton').addEventListener('click', async () => {
+      await signOut(auth);
+      window.location.replace('login.html');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" class="dark auth-loading">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EasyAICall — Ready to Call</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined&display=swap" rel="stylesheet">
+  <script>tailwind.config = { theme: { extend: { colors: { ink: '#0b1326', panel: '#171f33', primary: '#adc6ff', muted: '#9ca7bd' }, fontFamily: { sans: ['Inter', 'sans-serif'] } } } }</script>
+  <style>.auth-loading body { visibility: hidden; }</style>
+</head>
+<body class="min-h-screen bg-ink font-sans text-white antialiased">
+  <div class="mx-auto flex min-h-screen max-w-md flex-col border-x border-white/10">
+    <header class="flex h-16 items-center border-b border-white/10 px-5">
+      <a href="main.html" aria-label="Back to contacts" class="grid h-10 w-10 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-white">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+      <p class="ml-3 font-semibold text-primary">EasyAICall</p>
+    </header>
+
+    <main class="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+      <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Ready to call</p>
+      <div id="initials" class="mt-8 grid h-32 w-32 place-items-center rounded-full bg-[#263c64] text-4xl font-semibold text-primary ring-8 ring-primary/5">SJ</div>
+      <h1 id="contactName" class="mt-7 text-3xl font-semibold tracking-tight">Sarah Jenkins</h1>
+      <p class="mt-2 text-sm text-muted">Mobile</p>
+
+      <section class="mt-8 w-full rounded-2xl bg-panel p-5 text-left ring-1 ring-white/10">
+        <div class="flex items-center gap-2 text-primary">
+          <span class="material-symbols-outlined text-xl">description</span>
+          <h2 class="text-sm font-semibold">About this caller</h2>
+        </div>
+        <p id="callerInfo" class="mt-3 text-sm leading-6 text-muted">Loading details…</p>
+      </section>
+
+      <div class="mt-4 w-full rounded-2xl bg-panel p-4 text-left ring-1 ring-white/10">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-cyan-300">lock</span>
+          <div>
+            <p class="text-sm font-medium">Private call</p>
+            <p class="mt-1 text-xs text-muted">Your call will open in a focused screen.</p>
+          </div>
+        </div>
+      </div>
+
+      <a id="startCall" href="calling.html?name=Sarah%20Jenkins" class="mt-8 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-[#10203e] transition hover:brightness-110 active:scale-[0.98]">
+        <span class="material-symbols-outlined">call</span>
+        Start call
+      </a>
+      <a href="main.html" class="mt-4 text-sm text-muted hover:text-white">Cancel</a>
+    </main>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const name = params.get('name') || 'Sarah Jenkins';
+    const aicallingid = params.get('aicallingid') || '';
+    const documentId = params.get('documentId') || '';
+    document.querySelector('#contactName').textContent = name;
+    document.querySelector('#initials').textContent = name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
+    document.querySelector('#startCall').href = `calling.html?${new URLSearchParams({ name, aicallingid, documentId }).toString()}`;
+  </script>
+  <script type="module">
+    import { currentUser } from './lib/require-auth.js';
+    import { getAICallingDetail } from './lib/firebase-firestore.js';
+
+    const info = document.querySelector('#callerInfo');
+    const nameHeading = document.querySelector('#contactName');
+    const initialsAvatar = document.querySelector('#initials');
+    const startCall = document.querySelector('#startCall');
+    const params = new URLSearchParams(location.search);
+
+    try {
+      const user = await currentUser;
+      const detail = await getAICallingDetail(user.uid, {
+        documentId: params.get('documentId') || '',
+        aicallingid: params.get('aicallingid') || '',
+      });
+
+      if (!detail) {
+        info.textContent = 'No detailed information is available.';
+      } else {
+        nameHeading.textContent = detail.title;
+        initialsAvatar.textContent = [...detail.title.trim()].slice(0, 2).join('').toUpperCase() || 'AI';
+        info.textContent = detail.info || 'No detailed information is available.';
+        startCall.href = `calling.html?${new URLSearchParams({
+          name: detail.title,
+          aicallingid: detail.aicallingid,
+          documentId: detail.documentId,
+        }).toString()}`;
+      }
+    } catch (error) {
+      console.error('Unable to load caller details:', error.code || error.message);
+      info.textContent = error.code === 'permission-denied'
+        ? 'You do not have permission to view these details.'
+        : 'Unable to load details. Please try again.';
+    }
+  </script>
+</body>
+</html>
